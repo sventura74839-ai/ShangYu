@@ -1,0 +1,93 @@
+services:
+  # etcd - Milvus 元数据存储
+  etcd:
+    container_name: milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.25
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - rebuild_etcd:/etcd
+    command: >
+      etcd
+      -advertise-client-urls=http://etcd:2379
+      -listen-client-urls http://0.0.0.0:2379
+      --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: always
+
+  # MinIO - 对象存储（Milvus 数据存储）
+  minio:
+    container_name: milvus-minio
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "9001:9001"    # Web 控制台
+      - "9000:9000"    # API 端口
+    volumes:
+      - rebuild_minio:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: always
+
+  # Milvus Standalone
+  standalone:
+    container_name: milvus-standalone
+    image: milvusdb/milvus:v2.5.6
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MQ_TYPE: rocksmq
+    volumes:
+      - rebuild_milvus:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    ports:
+      - "19530:19530"  # gRPC 端口
+      - "9091:9091"    # 健康检查端口
+    restart: always
+    depends_on:
+      - etcd
+      - minio
+
+  # Attu - Milvus 可视化管理工具（可选）
+  attu:
+    container_name: attu
+    image: zilliz/attu:v2.5.10
+    environment:
+      - MILVUS_URL=standalone:19530
+      - ATTU_LOG_LEVEL=info
+      - SERVER_PORT=7000
+    ports:
+      - "7000:7000"
+    restart: always
+    depends_on:
+      - standalone
+
+# 三个服务共用同一个存储前缀，恢复时可同时切换到一套独立数据卷。
+volumes:
+  rebuild_etcd:
+    name: ${MILVUS_STORAGE_NAMESPACE:-sentiment_anlyse_rebuild_20261112}_etcd
+  rebuild_minio:
+    name: ${MILVUS_STORAGE_NAMESPACE:-sentiment_anlyse_rebuild_20261112}_minio
+  rebuild_milvus:
+    name: ${MILVUS_STORAGE_NAMESPACE:-sentiment_anlyse_rebuild_20261112}_milvus

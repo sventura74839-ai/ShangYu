@@ -1,0 +1,46 @@
+# Local settings, secrets and login sessions
+.env
+.env.*
+!.env.example
+.db_config.json
+*.pem
+*.key
+browser_data/
+crawler/MediaCrawler/data/
+crawler/MediaCrawler/temp_image/
+
+# Environments and build output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+build/
+.vite/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime files and generated exports
+var/
+volumes/
+models/
+*.log
+*.db
+*.sqlite*
+*.zip
+*.zip.sha256
+/eval/runs/
+/eval/retrieval/datasets/events/
+/sql/*.sql
+!/sql/schema.sql
+!/sql/demo_data.sql
+/docker
